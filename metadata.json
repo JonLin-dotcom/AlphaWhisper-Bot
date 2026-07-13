@@ -1,0 +1,6 @@
+{
+  "name": "AlphaWhisper",
+  "description": "An elegant, pressure-free goal-cascading companion designed to bridge daily habits with long-term dreams under the gentle guidance of Alpha Bot.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
