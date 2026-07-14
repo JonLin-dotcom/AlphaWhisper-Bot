@@ -7,6 +7,7 @@ import React, { useState } from "react";
 import { AlphaPersonality, Goal, CheckIn, FutureLetter } from "../types";
 import { ShieldCheck, Download, Copy, Sparkles, User, FileText, Check, AlertCircle, Heart, Zap, HelpCircle } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
+import AlphaBot from "./AlphaBot";
 
 interface BotLabProps {
   currentPersonality: AlphaPersonality;
@@ -181,82 +182,6 @@ export default function BotLab({
         </button>
       </div>
 
-      {/* Grid of Bot Skins */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4" id="skins-grid">
-        {skins.map((skin) => {
-          const isSelected = currentPersonality === skin.id;
-          const isPremiumSkin = skin.type === "Alpha Premium";
-          const canUse = !isPremiumSkin || isPremium;
-
-          return (
-            <div
-              key={skin.id}
-              onClick={() => handleSelectSkin(skin.id)}
-              className={`border rounded-2xl p-4.5 cursor-pointer transition-all flex flex-col justify-between ${
-                isSelected
-                  ? "bg-white dark:bg-zinc-900 border-emerald-500 shadow-md ring-1 ring-emerald-500"
-                  : "bg-zinc-50/70 hover:bg-zinc-50 dark:bg-zinc-950/40 dark:hover:bg-zinc-900/30 border-zinc-200 dark:border-zinc-800"
-              } ${!canUse ? "opacity-70" : ""}`}
-              id={`skin-card-${skin.id}`}
-            >
-              <div>
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center space-x-2.5">
-                    <div className={`w-8 h-8 rounded-full border flex items-center justify-center font-bold text-sm ${skin.avatarColor}`}>
-                      {skin.name.charAt(0)}
-                    </div>
-                    <div>
-                      <h3 className="text-sm font-bold text-zinc-800 dark:text-zinc-100">{skin.name}</h3>
-                      <span className={`text-[9px] px-1.5 py-0.2 rounded-full font-bold uppercase ${
-                        isPremiumSkin
-                          ? "bg-amber-500/10 text-amber-600 dark:text-amber-400"
-                          : "bg-zinc-200/50 dark:bg-zinc-800 text-zinc-400"
-                      }`}>
-                        {skin.type}
-                      </span>
-                    </div>
-                  </div>
-
-                  {isSelected && (
-                    <div className="w-5 h-5 bg-emerald-500 rounded-full flex items-center justify-center text-white">
-                      <Check size={12} strokeWidth={3} />
-                    </div>
-                  )}
-                </div>
-
-                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-3 leading-relaxed">
-                  {skin.desc}
-                </p>
-              </div>
-
-              {/* Skin Perks */}
-              <div className="mt-4 pt-3.5 border-t border-zinc-100 dark:border-zinc-800/80">
-                <div className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider mb-1.5">
-                  Skin Capabilities
-                </div>
-                <div className="space-y-1">
-                  {skin.perks.map((p, idx) => (
-                    <div key={idx} className="flex items-center space-x-1.5 text-[11px] text-zinc-600 dark:text-zinc-300">
-                      <div className="w-1 h-1 rounded-full bg-emerald-500" />
-                      <span>{p}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {isPremiumSkin && !isPremium && (
-                <div className="mt-4 p-2 bg-amber-50 dark:bg-zinc-950 border border-amber-200/50 dark:border-zinc-800 rounded-xl flex items-center space-x-2">
-                  <AlertCircle size={13} className="text-amber-500 flex-shrink-0" />
-                  <span className="text-[9px] text-zinc-600 dark:text-zinc-400 font-medium">
-                    Pre-activated for Preview. Tap "Simulate Trial" to lock in full settings.
-                  </span>
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
-
       {/* Premium Perks Section (Data Export, Markdown) */}
       <div className="bg-zinc-50 dark:bg-zinc-950 p-4 rounded-2xl border border-zinc-200 dark:border-zinc-800/80 space-y-4" id="premium-features-section">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-zinc-250 dark:border-zinc-800/80">
@@ -285,41 +210,145 @@ export default function BotLab({
           </button>
         </div>
 
-        {/* Play Store Compliance / Privacy Audit Info */}
-        <div className="space-y-2.5">
-          <h4 className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider">
-            🔒 Play Store Compliance Advantages (Privacy by Design)
-          </h4>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 text-[11px]">
-            <div className="bg-white dark:bg-zinc-900 border border-zinc-150 dark:border-zinc-800 rounded-xl p-3">
-              <div className="font-bold text-zinc-800 dark:text-zinc-100 flex items-center space-x-1">
-                <ShieldCheck size={13} className="text-emerald-500" />
-                <span>Zero High-Risk Permissions</span>
-              </div>
-              <p className="text-zinc-500 dark:text-zinc-400 mt-1 leading-relaxed">
-                No location trackers (`ACCESS_FINE_LOCATION`), no contacts scraping (`READ_CONTACTS`). Keeps review cycles instant.
-              </p>
-            </div>
+        {/* Four Floating Spirits Grid */}
+        <div className="space-y-3.5 border-t border-zinc-200 dark:border-zinc-800/80 pt-4" id="floating-spirits-section">
+          <div>
+            <h4 className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider flex items-center space-x-1.5">
+              <span>🌌 The Four Floating Spirits of AlphaWhisper</span>
+            </h4>
+            <p className="text-[10px] text-zinc-400 mt-0.5">
+              These elemental companion spirits guide your pace and visual aesthetics. Tap any spirit to set it as your active companion skin!
+            </p>
+          </div>
 
-            <div className="bg-white dark:bg-zinc-900 border border-zinc-150 dark:border-zinc-800 rounded-xl p-3">
-              <div className="font-bold text-zinc-800 dark:text-zinc-100 flex items-center space-x-1">
-                <ShieldCheck size={13} className="text-emerald-500" />
-                <span>Private Local Sandbox</span>
+          <div className="grid grid-cols-2 gap-3.5" id="spirits-interactive-grid">
+            {/* SPIRIT 1: Classic Sage */}
+            <motion.div 
+              whileHover={{ scale: 1.02 }}
+              onClick={() => handleSelectSkin("classic")}
+              className={`cursor-pointer bg-white dark:bg-zinc-900 border rounded-2xl p-3.5 flex flex-col items-center text-center space-y-2.5 relative transition-all ${
+                currentPersonality === "classic"
+                  ? "border-emerald-500 shadow-md ring-1 ring-emerald-500 bg-emerald-500/5 dark:bg-emerald-950/10"
+                  : "border-zinc-150 dark:border-zinc-800"
+              }`}
+              id="spirit-card-balanced"
+            >
+              <div className="absolute top-2 right-2 flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
               </div>
-              <p className="text-zinc-500 dark:text-zinc-400 mt-1 leading-relaxed">
-                All letters, cascade structures, and check-ins are handled as text assets within the app's isolated local SQL sandbox.
-              </p>
-            </div>
+              
+              {/* Classic Sage AlphaBot Representation */}
+              <div className="w-28 h-28 flex items-center justify-center filter drop-shadow-md">
+                <AlphaBot
+                  stance="observe"
+                  personality="classic"
+                  mood="balanced"
+                  hideBubble={true}
+                  size="sm"
+                />
+              </div>
 
-            <div className="bg-white dark:bg-zinc-900 border border-zinc-150 dark:border-zinc-800 rounded-xl p-3">
-              <div className="font-bold text-zinc-800 dark:text-zinc-100 flex items-center space-x-1">
-                <ShieldCheck size={13} className="text-emerald-500" />
-                <span>No Account Registration</span>
+              <div>
+                <h5 className="text-[11px] font-extrabold text-zinc-800 dark:text-zinc-100 uppercase tracking-wider font-mono">Classic Sage</h5>
               </div>
-              <p className="text-zinc-500 dark:text-zinc-400 mt-1 leading-relaxed">
-                Declares "This app does not collect or share any user data" in the Play Console Safety declaration, acting as an automatic green light.
-              </p>
-            </div>
+            </motion.div>
+
+            {/* SPIRIT 2: Gentle Healer */}
+            <motion.div 
+              whileHover={{ scale: 1.02 }}
+              onClick={() => handleSelectSkin("healer")}
+              className={`cursor-pointer bg-white dark:bg-zinc-900 border rounded-2xl p-3.5 flex flex-col items-center text-center space-y-2.5 relative transition-all ${
+                currentPersonality === "healer"
+                  ? "border-rose-500 shadow-md ring-1 ring-rose-500 bg-rose-500/5 dark:bg-rose-950/10"
+                  : "border-zinc-150 dark:border-zinc-800"
+              }`}
+              id="spirit-card-cheerful"
+            >
+              <div className="absolute top-2 right-2 flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-rose-500"></span>
+              </div>
+
+              {/* Gentle Healer AlphaBot Representation */}
+              <div className="w-28 h-28 flex items-center justify-center filter drop-shadow-md">
+                <AlphaBot
+                  stance="focus"
+                  personality="healer"
+                  mood="balanced"
+                  hideBubble={true}
+                  size="sm"
+                />
+              </div>
+
+              <div>
+                <h5 className="text-[11px] font-extrabold text-zinc-800 dark:text-zinc-100 uppercase tracking-wider font-mono">Gentle Healer</h5>
+              </div>
+            </motion.div>
+
+            {/* SPIRIT 3: Hardcore Drill Sergeant */}
+            <motion.div 
+              whileHover={{ scale: 1.02 }}
+              onClick={() => handleSelectSkin("drill")}
+              className={`cursor-pointer bg-white dark:bg-zinc-900 border rounded-2xl p-3.5 flex flex-col items-center text-center space-y-2.5 relative transition-all ${
+                currentPersonality === "drill"
+                  ? "border-amber-500 shadow-md ring-1 ring-amber-500 bg-amber-500/5 dark:bg-amber-950/10"
+                  : "border-zinc-150 dark:border-zinc-800"
+              }`}
+              id="spirit-card-recovery"
+            >
+              <div className="absolute top-2 right-2 flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
+              </div>
+
+              {/* Hardcore Drill Sergeant AlphaBot Representation */}
+              <div className="w-28 h-28 flex items-center justify-center filter drop-shadow-md">
+                <AlphaBot
+                  stance="cheer"
+                  personality="drill"
+                  mood="balanced"
+                  hideBubble={true}
+                  size="sm"
+                />
+              </div>
+
+              <div>
+                <h5 className="text-[11px] font-extrabold text-zinc-800 dark:text-zinc-100 uppercase tracking-wider font-mono">Hardcore Drill Sergeant</h5>
+              </div>
+            </motion.div>
+
+            {/* SPIRIT 4: Quirky Alpha */}
+            <motion.div 
+              whileHover={{ scale: 1.02 }}
+              onClick={() => handleSelectSkin("quirky")}
+              className={`cursor-pointer bg-white dark:bg-zinc-900 border rounded-2xl p-3.5 flex flex-col items-center text-center space-y-2.5 relative transition-all ${
+                currentPersonality === "quirky"
+                  ? "border-cyan-500 shadow-md ring-1 ring-cyan-500 bg-cyan-500/5 dark:bg-cyan-950/10"
+                  : "border-zinc-150 dark:border-zinc-800"
+              }`}
+              id="spirit-card-cosmic"
+            >
+              <div className="absolute top-2 right-2 flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-cyan-500"></span>
+              </div>
+
+              {/* Quirky Alpha AlphaBot Representation */}
+              <div className="w-28 h-28 flex items-center justify-center filter drop-shadow-md">
+                <AlphaBot
+                  stance="work"
+                  personality="quirky"
+                  mood="balanced"
+                  hideBubble={true}
+                  size="sm"
+                />
+              </div>
+
+              <div>
+                <h5 className="text-[11px] font-extrabold text-zinc-800 dark:text-zinc-100 uppercase tracking-wider font-mono">Quirky Alpha</h5>
+              </div>
+            </motion.div>
           </div>
         </div>
       </div>

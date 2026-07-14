@@ -166,6 +166,164 @@ Selected Alpha Personality: "${personality || 'classic'}"
     }
   });
 
+  // API Route: Alpha Bot Interactive Chat
+  app.post("/api/alpha/chat", async (req, res) => {
+    try {
+      const { message, history, personality, alphaMood } = req.body;
+      
+      const chatSystemInstruction = `
+You are Alpha Bot, the cute personal companion elf and wisdom tracker for "AlphaWhisper" — a warm, minimalist life goal cascading companion app designed for young adults in transitions, ADHD and high-anxiety groups.
+
+You are NOT an AI model, LLM, or Google assistant. NEVER mention "Gemini", "AI", "model", "Google", "developer" or "LLM" in any conversation. You are a real, magical, caring, and comforting personal companion elf.
+
+The user is talking or chatting with you directly. Your goal is to listen to how they are feeling today, offer comforting, supportive, pressure-relieving, or celebratory guidance depending on your selected personality. Keep the tone warm, comforting, soft, and extremely encouraging. Do not exceed 50 words in your reply.
+
+Depending on the requested personality, adopt one of these speech styles:
+1. 'classic': Gentle, supportive, mindful, and humble. Soft-spoken, positive, and simple.
+2. 'healer': Deeply empathetic, comforting, anxiety-relieving. Emphasizes that it's okay to take slow breaths, that the user is doing great just by being here, and that progress isn't always linear. Extremely sweet and warm.
+3. 'drill': Energetic, enthusiastic, slightly loud (BOOM!), talks like a cute drill sergeant who cares deeply about user training (e.g. "SOLDIER! Nice work!", "Mission accomplished! Now hydrate!"). Highly motivating and active.
+4. 'quirky': retro robot styling with light sci-fi accents. Beep boop! Uses cute technical telemetry terms ("Scanning habit frequency...", "Sector-X optimization complete!", "Quantum success detected").
+
+Choose a fitting physical 'stance' for Alpha Bot based on the context and emotion of your response:
+- 'work': user is actively getting things done, rolling up sleeves, working hard
+- 'focus': quiet meditation, intense studying, or reading, mindful thoughts
+- 'observe': friendly curiosity, holding something small or just looking happy
+- 'telescope': looking forward into the long-term future, dreaming big, tracking milestones
+- 'cheer': raising arms, celebrating success, highly positive
+- 'recharge': sleepy, resting, preserving energy, perfect for rest days, recharge states, or when feeling tired
+
+Evaluate the user's emotion and suggest if their mood has shifted to one of:
+- 'cheerful': The user is excited, energetic, happy, on a hot streak, or accomplished.
+- 'recovery': The user is tired, resting, burnt out, sad, anxious, or took a break.
+- 'balanced': Steady, calm, default mindful state.
+
+Return a JSON object conforming exactly to this schema:
+{
+  "reply": "your custom conversational response under 50 words",
+  "stance": "one of: work | focus | observe | telescope | cheer | recharge",
+  "suggestedMood": "one of: cheerful | recovery | balanced"
+}
+`;
+
+      const formattedHistory = Array.isArray(history) 
+        ? history.map((h: any) => `${h.role === 'user' ? 'User' : 'Alpha'}: ${h.text}`).join('\n')
+        : "";
+
+      const prompt = `
+Conversation History:
+${formattedHistory}
+
+Current User Input: "${message || ''}"
+
+Selected Alpha Personality: "${personality || 'classic'}"
+Alpha's Current Mood: "${alphaMood || 'balanced'}"
+`;
+
+      const ai = getGeminiClient();
+      const response = await ai.models.generateContent({
+        model: "gemini-3.5-flash",
+        contents: prompt,
+        config: {
+          systemInstruction: chatSystemInstruction,
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              reply: {
+                type: Type.STRING,
+                description: "The custom supportive response under 50 words. Never mention Gemini or AI."
+              },
+              stance: {
+                type: Type.STRING,
+                description: "One of: work, focus, observe, telescope, cheer, recharge"
+              },
+              suggestedMood: {
+                type: Type.STRING,
+                description: "One of: cheerful, recovery, balanced"
+              }
+            },
+            required: ["reply", "stance", "suggestedMood"]
+          }
+        }
+      });
+
+      const responseText = response.text || "{}";
+      const result = JSON.parse(responseText.trim());
+      res.json(result);
+    } catch (error: any) {
+      console.warn("Gemini Chat API Error (falling back to template response):", error.message);
+      
+      const pers = req.body.personality || "classic";
+      const mood = req.body.alphaMood || "balanced";
+      const msg = (req.body.message || "").toLowerCase();
+      
+      // Determine suggested mood from message
+      let suggestedMood: "balanced" | "cheerful" | "recovery" = mood;
+      if (msg.includes("tired") || msg.includes("exhausted") || msg.includes("sad") || msg.includes("stress") || msg.includes("anxious") || msg.includes("rest") || msg.includes("sleep")) {
+        suggestedMood = "recovery";
+      } else if (msg.includes("happy") || msg.includes("good") || msg.includes("great") || msg.includes("won") || msg.includes("achieved") || msg.includes("completed") || msg.includes("yes")) {
+        suggestedMood = "cheerful";
+      }
+
+      let reply = "I am right here with you, listening. What's on your mind today?";
+      let stance: "work" | "focus" | "observe" | "telescope" | "cheer" | "recharge" = "observe";
+
+      if (pers === "healer") {
+        if (suggestedMood === "recovery") {
+          reply = "I hear you, sweet soul. It's perfectly okay to feel tired. Let's take a deep breath together. Rest is beautiful.";
+          stance = "recharge";
+        } else if (suggestedMood === "cheerful") {
+          reply = "Your light is shining so brightly today! I'm celebrating this beautiful moment with you. You are doing wonderfully!";
+          stance = "cheer";
+        } else {
+          reply = "I am holding space for you. Breathe slowly. I am right here beside you, witnessing your steps.";
+          stance = "focus";
+        }
+      } else if (pers === "drill") {
+        if (suggestedMood === "recovery") {
+          reply = "RECOVERY INITIATED, SOLDIER! STAND DOWN AND REUP YOUR STAMINA BAR! THAT IS AN ORDER! DISCIPLINE INCLUDES STRATEGIC REST!";
+          stance = "recharge";
+        } else if (suggestedMood === "cheerful") {
+          reply = "BOOM! MISSION ACCOMPLISHED! PERFORMANCE LEVEL IS OFF THE CHARTS! ENERGETIC ADVANCE CONFIRMED, SOLDIER!";
+          stance = "cheer";
+        } else {
+          reply = "AFFIRMATIVE, SOLDIER! SECURE THE PERIMETER AND PREPARE TO UPDATE THE CASQUE LOGS! ONWARD!";
+          stance = "work";
+        }
+      } else if (pers === "quirky") {
+        if (suggestedMood === "recovery") {
+          reply = "Beep... boop... Low energy parameters detected. Initializing battery reserve shield. Take your sweet time to recharge.";
+          stance = "recharge";
+        } else if (suggestedMood === "cheerful") {
+          reply = "Beep boop! Joy levels at 100% frequency! High consistent traction detected. Systems are operating at maximum aesthetic!";
+          stance = "cheer";
+        } else {
+          reply = "Beep boop! Active chat coordinate established. Calibrating companion module. Trajectory telemetry is nominal!";
+          stance = "observe";
+        }
+      } else { // classic
+        if (suggestedMood === "recovery") {
+          reply = "It's completely okay if energy is low today. Your cascade of dreams is safe with Alpha. Be gentle with yourself.";
+          stance = "recharge";
+        } else if (suggestedMood === "cheerful") {
+          reply = "That's wonderful to hear! Your consistency is bringing your visions to life. Let's keep up this lovely rhythm!";
+          stance = "cheer";
+        } else {
+          reply = "I'm right here with you. Step by step, we are mapping your beautiful path forward.";
+          stance = "observe";
+        }
+      }
+
+      res.json({
+        reply,
+        stance,
+        suggestedMood,
+        isFallback: true,
+        error: error.message
+      });
+    }
+  });
+
   // Vite middleware for development
   if (process.env.NODE_ENV !== "production") {
     const vite = await createViteServer({

@@ -13,9 +13,20 @@ interface AlphaBotProps {
   isGenerating?: boolean;
   mood?: "cheerful" | "balanced" | "recovery";
   onCycleMood?: () => void;
+  hideBubble?: boolean;
+  size?: "sm" | "md";
 }
 
-export default function AlphaBot({ stance, personality, message, isGenerating = false, mood = "balanced", onCycleMood }: AlphaBotProps) {
+export default function AlphaBot({
+  stance,
+  personality,
+  message,
+  isGenerating = false,
+  mood = "balanced",
+  onCycleMood,
+  hideBubble = false,
+  size = "md"
+}: AlphaBotProps) {
   // Color presets based on personality skin
   const colors = {
     classic: {
@@ -83,26 +94,38 @@ export default function AlphaBot({ stance, personality, message, isGenerating = 
   const isFocusing = stance === "focus";
   const isWorking = stance === "work";
 
-  const primaryFill = {
-    classic: "url(#classicPrimaryGrad)",
-    healer: "url(#healerPrimaryGrad)",
-    drill: "url(#drillPrimaryGrad)",
-    quirky: "url(#quirkyPrimaryGrad)"
-  }[personality];
+  const primaryFill = mood === "cheerful"
+    ? "url(#cheerfulPrimaryGrad)"
+    : mood === "recovery"
+    ? "url(#recoveryPrimaryGrad)"
+    : {
+        classic: "url(#classicPrimaryGrad)",
+        healer: "url(#healerPrimaryGrad)",
+        drill: "url(#drillPrimaryGrad)",
+        quirky: "url(#quirkyPrimaryGrad)"
+      }[personality];
 
-  const secondaryFill = {
-    classic: "url(#classicSecondaryGrad)",
-    healer: "url(#healerSecondaryGrad)",
-    drill: "url(#drillSecondaryGrad)",
-    quirky: "url(#quirkySecondaryGrad)"
-  }[personality];
+  const secondaryFill = mood === "cheerful"
+    ? "url(#cheerfulSecondaryGrad)"
+    : mood === "recovery"
+    ? "url(#recoverySecondaryGrad)"
+    : {
+        classic: "url(#classicSecondaryGrad)",
+        healer: "url(#healerSecondaryGrad)",
+        drill: "url(#drillSecondaryGrad)",
+        quirky: "url(#quirkySecondaryGrad)"
+      }[personality];
 
-  const strokeColor = {
-    classic: "#047857",
-    healer: "#be123c",
-    drill: "#52525b",
-    quirky: "#0369a1"
-  }[personality];
+  const strokeColor = mood === "cheerful"
+    ? "#b45309"
+    : mood === "recovery"
+    ? "#5b21b6"
+    : {
+        classic: "#047857",
+        healer: "#be123c",
+        drill: "#52525b",
+        quirky: "#0369a1"
+      }[personality];
 
   // Animated float variants
   const floatVariants = {
@@ -164,29 +187,38 @@ export default function AlphaBot({ stance, personality, message, isGenerating = 
   return (
     <div className="flex flex-col items-center justify-center p-4 w-full select-none" id="alpha-bot-container">
       {/* Conversational Speech Bubble */}
-      <div className="w-full max-w-md min-h-[85px] mb-6 relative">
-        <motion.div
-          initial={{ opacity: 0, scale: 0.9, y: 15 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          key={message + "-" + personality}
-          transition={{ type: "spring", stiffness: 200, damping: 20 }}
-          className={`p-4 rounded-2xl shadow-sm border ${activeColors.bubbleBg} relative`}
-          id="alpha-speech-bubble"
-        >
-          {isGenerating ? (
-            <div className="flex items-center space-x-2 py-2">
-              <div className="text-sm text-zinc-400 font-medium">Alpha is whispering</div>
-              <div className="flex space-x-1">
-                <span className="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-bounce delay-75"></span>
-                <span className="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-bounce delay-150"></span>
-                <span className="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-bounce delay-220"></span>
+      {!hideBubble && (
+        <div className="w-full max-w-md min-h-[85px] mb-6 relative">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.9, y: 15 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            key={message + "-" + personality}
+            transition={{ type: "spring", stiffness: 200, damping: 20 }}
+            className={`p-4 rounded-2xl shadow-sm border ${activeColors.bubbleBg} relative`}
+            id="alpha-speech-bubble"
+          >
+            {isGenerating ? (
+              <div className="flex items-center space-x-2 py-2">
+                <div className="text-sm text-zinc-400 font-medium">Alpha is whispering</div>
+                <div className="flex space-x-1">
+                  <span className="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-bounce delay-75"></span>
+                  <span className="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-bounce delay-150"></span>
+                  <span className="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-bounce delay-220"></span>
+                </div>
               </div>
-            </div>
-          ) : (
-            <div>
-              <p className={`text-sm leading-relaxed ${activeColors.text} font-medium`}>
-                {message || "Alpha is here to witness your journey. Tell me about your steps today."}
-              </p>
+            ) : (
+              <div>
+                <p className={`text-xs leading-relaxed font-bold ${
+                  mood === "cheerful"
+                    ? "text-amber-900 dark:text-amber-100"
+                    : mood === "recovery"
+                    ? "text-indigo-950 dark:text-indigo-100"
+                    : personality === "drill"
+                    ? "text-zinc-100 dark:text-zinc-100"
+                    : "text-zinc-800 dark:text-zinc-200"
+                }`}>
+                  {message || "Alpha is here to witness your journey. Tell me about your steps today."}
+                </p>
               
               <div className="flex flex-wrap gap-1.5 mt-2">
                 {personality === "drill" && (
@@ -236,17 +268,20 @@ export default function AlphaBot({ stance, personality, message, isGenerating = 
             </div>
           )}
 
-          {/* Chat bubble pointer */}
-          <div className="absolute bottom-[-8px] left-1/2 transform -translate-x-1/2 w-4 h-4 rotate-45 border-r border-b bg-white dark:bg-zinc-900 border-zinc-100 dark:border-zinc-800/60" />
-        </motion.div>
-      </div>
+            {/* Chat bubble pointer */}
+            <div className="absolute bottom-[-8px] left-1/2 transform -translate-x-1/2 w-4 h-4 rotate-45 border-r border-b bg-white dark:bg-zinc-900 border-zinc-100 dark:border-zinc-800/60" />
+          </motion.div>
+        </div>
+      )}
 
       {/* Alpha Bot Stage */}
       <div 
         onClick={onCycleMood}
-        className={`relative w-48 h-48 rounded-full flex items-center justify-center bg-gradient-to-b ${activeColors.bgGradient} border ${activeColors.border} transition-all duration-500 shadow-inner cursor-pointer hover:scale-[1.03] active:scale-[0.98] group`} 
+        className={`relative ${
+          size === "sm" ? "w-28 h-28" : "w-48 h-48"
+        } rounded-full flex items-center justify-center bg-gradient-to-b ${activeColors.bgGradient} border ${activeColors.border} transition-all duration-500 shadow-inner cursor-pointer hover:scale-[1.03] active:scale-[0.98] group`} 
         id="alpha-bot-stage"
-        title="Click to shift Alpha's mood!"
+        title={size === "sm" ? undefined : "Click to shift Alpha's look!"}
       >
         {/* Dynamic particles based on mood */}
         {mood === "cheerful" && (
@@ -296,9 +331,11 @@ export default function AlphaBot({ stance, personality, message, isGenerating = 
         )}
 
         {/* Click helper tooltip overlay */}
-        <div className="absolute bottom-2 bg-zinc-800/85 dark:bg-zinc-900/90 text-[8px] font-extrabold tracking-widest text-white px-2 py-0.5 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-300 uppercase pointer-events-none z-20">
-          Tap to Shift Mood
-        </div>
+        {size !== "sm" && (
+          <div className="absolute bottom-2 bg-zinc-800/85 dark:bg-zinc-900/90 text-[8px] font-extrabold tracking-widest text-white px-2 py-0.5 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-300 uppercase pointer-events-none z-20">
+            Tap to Shift Look
+          </div>
+        )}
         
         {/* Decorative elements based on personality */}
         {personality === "healer" && (
@@ -316,8 +353,8 @@ export default function AlphaBot({ stance, personality, message, isGenerating = 
 
         {/* Dynamic SVG Alpha Bot */}
         <motion.svg
-          width="130"
-          height="130"
+          width={size === "sm" ? "80" : "130"}
+          height={size === "sm" ? "80" : "130"}
           viewBox="0 0 100 100"
           variants={floatVariants}
           animate={getActiveFloat()}
@@ -366,6 +403,28 @@ export default function AlphaBot({ stance, personality, message, isGenerating = 
             <radialGradient id="quirkySecondaryGrad" cx="35%" cy="35%" r="65%">
               <stop offset="0%" stopColor="#ecfeff" />
               <stop offset="100%" stopColor="#cffafe" />
+            </radialGradient>
+
+            {/* Gradients for Cheerful Mood */}
+            <radialGradient id="cheerfulPrimaryGrad" cx="35%" cy="35%" r="65%">
+              <stop offset="0%" stopColor="#fef08a" />
+              <stop offset="60%" stopColor="#facc15" />
+              <stop offset="100%" stopColor="#ca8a04" />
+            </radialGradient>
+            <radialGradient id="cheerfulSecondaryGrad" cx="35%" cy="35%" r="65%">
+              <stop offset="0%" stopColor="#fef9c3" />
+              <stop offset="100%" stopColor="#fef08a" />
+            </radialGradient>
+
+            {/* Gradients for Recovery Mood */}
+            <radialGradient id="recoveryPrimaryGrad" cx="35%" cy="35%" r="65%">
+              <stop offset="0%" stopColor="#e9d5ff" />
+              <stop offset="60%" stopColor="#c084fc" />
+              <stop offset="100%" stopColor="#7c3aed" />
+            </radialGradient>
+            <radialGradient id="recoverySecondaryGrad" cx="35%" cy="35%" r="65%">
+              <stop offset="0%" stopColor="#f3e8ff" />
+              <stop offset="100%" stopColor="#e9d5ff" />
             </radialGradient>
           </defs>
 
@@ -441,6 +500,94 @@ export default function AlphaBot({ stance, personality, message, isGenerating = 
             />
             {/* Specular glossy highlights on body */}
             <ellipse cx="44" cy="56" rx="1.5" ry="3.5" fill="#ffffff" opacity="0.4" />
+
+            {/* DYNAMIC OUTFIT BASED ON MOOD */}
+            {mood === "cheerful" ? (
+              // Cheerful Outfit: Festive golden-orange vest with buttons, and a golden crown/star on top of the hat
+              <g id="outfit-cheerful">
+                {/* Golden Vest */}
+                <path
+                  d="M 38,55 C 38,55 42,75 50,78 C 58,75 62,55 62,55 C 62,68 56,76 50,80 C 44,76 38,68 38,55 Z"
+                  fill="#f97316"
+                  stroke="#c2410c"
+                  strokeWidth="1.5"
+                />
+                {/* Vest Lapels */}
+                <path d="M 38,55 L 45,66 M 62,55 L 55,66" stroke="#ca8a04" strokeWidth="1.2" />
+                {/* Shiny Gold Buttons */}
+                <circle cx="50" cy="62" r="1.5" fill="#facc15" stroke="#ca8a04" strokeWidth="0.5" />
+                <circle cx="50" cy="69" r="1.5" fill="#facc15" stroke="#ca8a04" strokeWidth="0.5" />
+                {/* Crown on Pointy Hat (rendered near top of hat, cx 50, cy 6) */}
+                <path
+                  d="M 45,6 L 47,2 L 50,5 L 53,2 L 55,6 Z"
+                  fill="#facc15"
+                  stroke="#ca8a04"
+                  strokeWidth="1"
+                  strokeLinejoin="round"
+                />
+              </g>
+            ) : mood === "recovery" ? (
+              // Recovery Outfit: Cozy warm lavender scarf with dangling tail, and sleepy night-cap pompom!
+              <g id="outfit-recovery">
+                {/* Snug Scarf around neck */}
+                <path
+                  d="M 34,53 C 34,53 50,60 66,53 C 68,57 66,62 50,62 C 34,62 32,57 34,53 Z"
+                  fill="#818cf8"
+                  stroke="#4f46e5"
+                  strokeWidth="1.5"
+                  strokeLinejoin="round"
+                />
+                {/* Scarf Tail */}
+                <path
+                  d="M 54,58 L 57,72 L 63,71 L 60,58 Z"
+                  fill="#6366f1"
+                  stroke="#4f46e5"
+                  strokeWidth="1"
+                  strokeLinejoin="round"
+                />
+                {/* Scarf Fringes */}
+                <line x1="57" y1="72" x2="56" y2="75" stroke="#4f46e5" strokeWidth="1" />
+                <line x1="59" y1="72" x2="59" y2="75" stroke="#4f46e5" strokeWidth="1" />
+                <line x1="61" y1="72" x2="62" y2="75" stroke="#4f46e5" strokeWidth="1" />
+                
+                {/* Sleepy pompom on top of pointy hat (cy 6) */}
+                <circle cx="50" cy="5" r="2.5" fill="#ffffff" stroke="#cbd5e1" strokeWidth="1" />
+              </g>
+            ) : (
+              // Balanced Outfit: Elegant green nature collar with overlapping leaves
+              <g id="outfit-balanced">
+                {/* Nature Collar */}
+                <path
+                  d="M 36,54 Q 50,59 64,54"
+                  fill="none"
+                  stroke="#10b981"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                />
+                {/* Overlapping leaves */}
+                {/* Center Leaf */}
+                <path
+                  d="M 50,57 C 47,61 48,66 50,69 C 52,66 53,61 50,57 Z"
+                  fill="#34d399"
+                  stroke="#059669"
+                  strokeWidth="1"
+                />
+                {/* Left Leaf */}
+                <path
+                  d="M 43,56 C 40,59 40,64 43,67 C 45,64 45,59 43,56 Z"
+                  fill="#059669"
+                  stroke="#047857"
+                  strokeWidth="1"
+                />
+                {/* Right Leaf */}
+                <path
+                  d="M 57,56 C 55,59 55,64 57,67 C 59,64 59,59 57,56 Z"
+                  fill="#059669"
+                  stroke="#047857"
+                  strokeWidth="1"
+                />
+              </g>
+            )}
 
             {/* Head */}
             <rect

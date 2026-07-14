@@ -17,6 +17,14 @@ interface CalendarViewProps {
   onSelectDate: (date: string) => void;
 }
 
+const getTodayStr = () => {
+  const d = new Date();
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
+};
+
 export default function CalendarView({
   checkIns,
   goals,
@@ -25,9 +33,10 @@ export default function CalendarView({
   selectedDate,
   onSelectDate
 }: CalendarViewProps) {
-  // Hardcoded to July 2026 matching the system date metadata (2026-07-13)
-  const [currentYear, setCurrentYear] = useState(2026);
-  const [currentMonth, setCurrentMonth] = useState(6); // 0-indexed, so 6 is July
+  // Real-time dynamic year and month initialization
+  const todayDate = new Date();
+  const [currentYear, setCurrentYear] = useState(todayDate.getFullYear());
+  const [currentMonth, setCurrentMonth] = useState(todayDate.getMonth());
 
   const monthNames = [
     "January", "February", "March", "April", "May", "June",
@@ -88,9 +97,9 @@ export default function CalendarView({
     let currentStreak = 0;
     const sortedDates = [...new Set(checkIns.map((c) => c.date))].sort().reverse();
     
-    // July 13 is today
-    const todayStr = "2026-07-13";
-    let testDate = new Date(todayStr);
+    // Today's date from getTodayStr
+    const todayStr = getTodayStr();
+    let testDate = new Date();
 
     // If no check-ins at all
     if (checkIns.length === 0) return 0;
@@ -228,11 +237,11 @@ export default function CalendarView({
               const isSelected = dateStr === selectedDate;
               const { exists, completed, recharged } = getDayState(dateStr);
               
-              // Highlight today (July 13, 2026)
-              const isToday = dateStr === "2026-07-13";
+              // Highlight today dynamically
+              const isToday = dateStr === getTodayStr();
 
-              // Check if day is before today (for recharge consideration)
-              const isPast = new Date(dateStr) < new Date("2026-07-13");
+              // Check if day is before today (timezone safe string comparison)
+              const isPast = dateStr < getTodayStr();
 
               // Determine Day Colors and Styling
               let dayStyles = "bg-zinc-50 hover:bg-zinc-100 dark:bg-zinc-950 dark:hover:bg-zinc-900 border border-transparent";
@@ -316,10 +325,10 @@ export default function CalendarView({
                   Schedule Details
                 </h3>
                 <div className="text-sm font-extrabold text-zinc-800 dark:text-zinc-100 mt-0.5">
-                  {selectedDate === "2026-07-13" ? "Today, July 13" : selectedDate}
+                  {selectedDate === getTodayStr() ? `Today, ${new Date().toLocaleDateString(undefined, { month: 'long', day: 'numeric' })}` : selectedDate}
                 </div>
               </div>
-              {selectedDate === "2026-07-13" && (
+              {selectedDate === getTodayStr() && (
                 <span className="text-[9px] px-2 py-0.5 rounded-md font-mono bg-emerald-500/10 text-emerald-600 font-bold uppercase animate-pulse">
                   Active
                 </span>
@@ -377,7 +386,7 @@ export default function CalendarView({
           </div>
 
           {/* Quick Check-In Form (Only for Today or Active Selection) */}
-          {oneMonthGoals.length > 0 && selectedDate === "2026-07-13" && (
+          {oneMonthGoals.length > 0 && selectedDate === getTodayStr() && (
             <div className="mt-4 pt-3 border-t border-zinc-200 dark:border-zinc-800/80">
               <label className="block text-[10px] font-bold text-zinc-400 uppercase tracking-wider mb-2">
                 Record Micro-Habit Check-In

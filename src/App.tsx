@@ -169,6 +169,14 @@ const SEED_JOURNAL: JournalEntry[] = [
   }
 ];
 
+const getTodayStr = () => {
+  const d = new Date();
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
+};
+
 export default function App() {
   // Navigation & Frame Modes
   const [activeTab, setActiveTab] = useState<"dashboard" | "cascade" | "calendar" | "journal" | "timecapsule" | "botlab">("dashboard");
@@ -207,16 +215,100 @@ export default function App() {
     return localStorage.getItem("alpha_premium") === "true";
   });
 
-  const [selectedDate, setSelectedDate] = useState("2026-07-13"); // July 13, 2026 Today
+  const [selectedDate, setSelectedDate] = useState(() => getTodayStr()); // Real-time Today date string
 
   // Alpha Bot Interactive Dialogue State
-  const [botMessage, setBotMessage] = useState("");
+  const [botMessage, setBotMessage] = useState("Tap me to see how I'm feeling today! Let's begin our journey.");
   const [botStance, setBotStance] = useState<AlphaBotStance>("observe");
   const [isGenerating, setIsGenerating] = useState(false);
 
   // Quick Daily task adding state
   const [newTaskTitle, setNewTaskTitle] = useState("");
   const [newTaskGoalId, setNewTaskGoalId] = useState("");
+
+  // Privacy Policy Acceptance State (100% Google Play Console Compliant)
+  const [privacyAccepted, setPrivacyAccepted] = useState<boolean>(() => {
+    return localStorage.getItem("alpha_privacy_accepted") === "true";
+  });
+  const [privacyChecked, setPrivacyChecked] = useState(false);
+
+  // Interactive Whisper Chat History
+  const [chatMessages, setChatMessages] = useState<{ role: "user" | "model"; text: string; timestamp: string }[]>(() => {
+    const local = localStorage.getItem("alpha_chat_messages");
+    if (local) {
+      return JSON.parse(local);
+    }
+    return [
+      {
+        role: "model",
+        text: "Hello there! How are you feeling today?",
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      }
+    ];
+  });
+
+  const handleSendMessage = async (userText: string) => {
+    if (!userText.trim()) return;
+
+    const timestamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const newMsg = { role: "user" as const, text: userText, timestamp };
+    const updatedMessages = [...chatMessages, newMsg];
+    setChatMessages(updatedMessages);
+    localStorage.setItem("alpha_chat_messages", JSON.stringify(updatedMessages));
+
+    setIsGenerating(true);
+    setBotStance("focus");
+
+    try {
+      const apiBaseUrl = (import.meta as any).env?.VITE_BACKEND_API_URL || "";
+      const response = await fetch(`${apiBaseUrl}/api/alpha/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: userText,
+          history: updatedMessages.slice(-8).map(m => ({ role: m.role, text: m.text })),
+          personality,
+          alphaMood
+        })
+      });
+
+      const data = await response.json();
+
+      const replyMsg = {
+        role: "model" as const,
+        text: data.reply,
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      };
+
+      const finalMessages = [...updatedMessages, replyMsg];
+      setChatMessages(finalMessages);
+      localStorage.setItem("alpha_chat_messages", JSON.stringify(finalMessages));
+
+      setBotMessage(data.reply);
+      if (data.stance) {
+        setBotStance(data.stance as any);
+      }
+      if (data.suggestedMood && data.suggestedMood !== alphaMood) {
+        setAlphaMood(data.suggestedMood as any);
+        localStorage.setItem("alpha_mood", data.suggestedMood);
+      }
+    } catch (err) {
+      console.warn("Express backend Chat API failed, using local backup response generators...", err);
+      const fallbackReply = "I am listening closely with my warm ears. Tell me more, my friend.";
+      const replyMsg = {
+        role: "model" as const,
+        text: fallbackReply,
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      };
+      const finalMessages = [...updatedMessages, replyMsg];
+      setChatMessages(finalMessages);
+      localStorage.setItem("alpha_chat_messages", JSON.stringify(finalMessages));
+      setBotMessage(fallbackReply);
+      setBotStance("observe");
+    } finally {
+      setIsGenerating(false);
+    }
+  };
 
   // Sync state to LocalStorage
   useEffect(() => {
@@ -320,46 +412,46 @@ export default function App() {
 
     if (activePers === "classic") {
       if (activeMood === "cheerful") {
-        greet = "Alpha is beaming with joy today! You've maintained a beautiful stride. Let's make today another mindful, progress-filled chapter!";
+        greet = "The cosmic alignment is complete! Your streak is so solid that even gravity is getting jealous. Let's conquer another day of micro-habits!";
         stance = "cheer";
       } else if (activeMood === "recovery") {
-        greet = "It is okay if your stride slowed down. Take a deep, gentle breath. Alpha is here to protect your space while you rest.";
+        greet = "Your energy cell is low. Let's do a deep, non-judgmental sigh together. I have placed the entire universe on standby while you recharge.";
         stance = "recharge";
       } else {
-        greet = "Hello! Take a deep breath. Focus on today's micro-habit, and Alpha will hold the bigger picture safe for you.";
+        greet = "Greetings, mortal traveler! I have calculated 14,000,605 future timelines. In only one of them do you complete your goals today. No pressure!";
         stance = "observe";
       }
     } else if (activePers === "healer") {
       if (activeMood === "cheerful") {
-        greet = "A warm, bright light surrounds us today! You are moving with so much grace, my friend. I'm so proud of your consistency!";
+        greet = "Oh my stars! Your consistency is glowing brighter than my halo! I am literally doing a little happy dance in my cloud right now!";
         stance = "cheer";
       } else if (activeMood === "recovery") {
-        greet = "I feel a soft, quiet energy. Please do not blame yourself for broken streaks. Healing occurs in the resting spaces. Take your time.";
+        greet = "Broken streak? Oh, darling, that's just a plot twist in your epic movie. Grab a warm tea. I'm wrapping you in digital blankets.";
         stance = "recharge";
       } else {
-        greet = "Welcome back, beautiful soul. Breathe slowly. Remember, progress is not a straight line, but you are doing wonderfully just by being here.";
+        greet = "Welcome back, precious bean. Breathe in calm, breathe out the imposter syndrome. You are doing amazing, sweetie!";
         stance = "focus";
       }
     } else if (activePers === "drill") {
       if (activeMood === "cheerful") {
-        greet = "ATTENTION! RECENT PERFORMANCE METRICS ARE RED HOT! OUTSTANDING EXECUTION CONSTANTLY OBSERVED! KEEP CONQUERING YOUR STRATEGIC TARGETS!";
+        greet = "YES! MAGNIFICENT WORK, CHIEF! THOSE STEPS WERE ABSOLUTELY CRUSHED! MY ENGINES ARE GROWLING IN METRIC HAPPINESS! HOO-AH!";
         stance = "cheer";
       } else if (activeMood === "recovery") {
-        greet = "STAND DOWN, SOLDIER! THE STRATEGIC RESERVE REQUIRES MAINTENANCE! NO SHAME IN RECOUPING ENERGY. REST UP AND PREPARE FOR SALLY!";
+        greet = "TACTICAL SLUMBER AUTHORIZED! EVEN THE HEAVIEST TANK REQUIRES REFUELING! DRINK A GALLON OF WATER AND STAND DOWN!";
         stance = "recharge";
       } else {
-        greet = "A-TEN-HUT, SOLDIER! WELCOME BACK TO HEADQUARTERS! TODAY WE ADVANCE THE STRATEGIC FRONTIER! ARE YOU READY TO CRUSH YOUR METRICS?";
+        greet = "DROP AND GIVE ME ZERO! THAT'S RIGHT, ZERO NEGATIVE THOUGHTS! GET ON THOSE MICRO-HABITS, SOLDIER! PROGRESS IS RECRUITED DAILY!";
         stance = "cheer";
       }
     } else if (activePers === "quirky") {
       if (activeMood === "cheerful") {
-        greet = "Beep boop! Optimization level: 100%. Joy processors operating at peak capacity! Your streak parameters are highly aesthetic!";
+        greet = "ERROR 404: GRIEF NOT FOUND! Joy levels have breached the system firewall! High-five protocol initiated! Sending digital sparkles!";
         stance = "work";
       } else if (activeMood === "recovery") {
-        greet = "Beep... boop... Activating low-power battery preservation. Calibrating supportive sanctuary shielding. Take your time to reboot.";
+        greet = "System warning: battery critically low on dopamine. Activating emergency cat video simulator and comforting blankie routines.";
         stance = "recharge";
       } else {
-        greet = "Beep boop! Active trajectory parameters optimized. Initializing sector check-in protocols. Alpha Bot is fully calibrated!";
+        greet = "Beep boop! Humans are 70% water, which means we are basically just soup with anxiety. Let's warm up that soup with some micro-goals!";
         stance = "work";
       }
     }
@@ -567,7 +659,7 @@ export default function App() {
     const created: FutureLetter = {
       ...newLetter,
       id,
-      createdAt: "2026-07-13"
+      createdAt: getTodayStr()
     };
     setLetters((prev) => [...prev, created]);
     fetchAlphaMessage(`Successfully locked and sealed a future letter to be unlocked on ${newLetter.unlockDate}!`);
@@ -578,19 +670,174 @@ export default function App() {
     e.preventDefault();
     if (!newTaskTitle.trim() || !newTaskGoalId) return;
 
-    handleToggleCheckIn("2026-07-13", newTaskGoalId, newTaskTitle);
+    handleToggleCheckIn(getTodayStr(), newTaskGoalId, newTaskTitle);
     setNewTaskTitle("");
   };
 
+  const renderWhisperChat = () => (
+    <div className="bg-zinc-50 dark:bg-zinc-900/40 p-4 rounded-2xl border border-zinc-150 dark:border-zinc-800/85 space-y-3 shadow-xs" id="alpha-whisper-chat-card">
+      <div className="flex items-center justify-between border-b border-zinc-200/50 dark:border-zinc-850 pb-2">
+        <div className="flex items-center space-x-2">
+          <span className="text-sm">💬</span>
+          <h3 className="text-xs font-extrabold text-zinc-800 dark:text-zinc-200">Whisper Chat</h3>
+        </div>
+        <span className="text-[9px] font-mono font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 px-1.5 py-0.5 rounded-md">
+          {personality.toUpperCase()} COMPANION
+        </span>
+      </div>
+
+      {/* Chat Messages Log */}
+      <div className="h-44 overflow-y-auto space-y-2.5 pr-1 scrollbar-thin scrollbar-thumb-zinc-300 dark:scrollbar-thumb-zinc-700" id="chat-messages-container">
+        {chatMessages.map((msg, index) => {
+          const isUser = msg.role === "user";
+          return (
+            <div key={index} className={`flex flex-col ${isUser ? "items-end" : "items-start"}`}>
+              <div className={`max-w-[85%] rounded-2xl px-3 py-2 text-xs leading-relaxed ${
+                isUser 
+                  ? "bg-emerald-500 text-white rounded-br-none" 
+                  : "bg-white dark:bg-zinc-950 border border-zinc-150 dark:border-zinc-800 text-zinc-800 dark:text-zinc-200 rounded-bl-none"
+              }`}>
+                <p>{msg.text}</p>
+              </div>
+              <span className="text-[8px] text-zinc-400 dark:text-zinc-500 mt-0.5 px-1 font-mono">
+                {isUser ? "You" : "Alpha"} • {msg.timestamp}
+              </span>
+            </div>
+          );
+        })}
+        {isGenerating && (
+          <div className="flex flex-col items-start">
+            <div className="bg-white dark:bg-zinc-950 border border-zinc-150 dark:border-zinc-800 rounded-2xl rounded-bl-none px-3 py-2 text-xs flex items-center space-x-1.5">
+              <span className="text-zinc-400">Alpha is whispering</span>
+              <span className="flex space-x-0.5">
+                <span className="w-1 h-1 bg-emerald-400 rounded-full animate-bounce"></span>
+                <span className="w-1 h-1 bg-emerald-400 rounded-full animate-bounce delay-75"></span>
+                <span className="w-1 h-1 bg-emerald-400 rounded-full animate-bounce delay-150"></span>
+              </span>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Message Input Box */}
+      <form 
+        onSubmit={(e) => {
+          e.preventDefault();
+          const form = e.currentTarget;
+          const input = form.elements.namedItem("chatInput") as HTMLInputElement;
+          if (input && input.value.trim()) {
+            handleSendMessage(input.value);
+            input.value = "";
+          }
+        }}
+        className="flex items-center space-x-1.5"
+      >
+        <input
+          type="text"
+          name="chatInput"
+          required
+          disabled={isGenerating}
+          placeholder="How are you feeling today?"
+          className="flex-1 px-3 py-2 rounded-xl bg-white dark:bg-zinc-950 border border-zinc-250 dark:border-zinc-800 text-xs focus:outline-none focus:border-emerald-500 disabled:opacity-50"
+          id="input-chat-message"
+        />
+        <button
+          type="submit"
+          disabled={isGenerating}
+          className="px-3 py-2 bg-emerald-500 text-white rounded-xl text-xs font-bold hover:bg-emerald-600 transition-colors disabled:opacity-50"
+        >
+          Send
+        </button>
+      </form>
+    </div>
+  );
+
   return (
-    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 flex flex-col items-center justify-start py-6 px-4 font-sans antialiased text-zinc-800 dark:text-zinc-200 relative overflow-hidden transition-colors duration-500" id="alphawhisper-app-root">
+    <div className={`bg-zinc-50 dark:bg-zinc-950 flex flex-col items-center justify-start ${deviceMode === "mobile" ? "h-[100dvh] overflow-hidden sm:h-auto sm:min-h-screen sm:overflow-visible p-0 sm:py-6 sm:px-4" : "min-h-screen py-6 px-4"} font-sans antialiased text-zinc-800 dark:text-zinc-200 relative transition-colors duration-500`} id="alphawhisper-app-root">
       
+      {/* 100% Google Play Console Compliant Privacy Policy Modal Popup */}
+      {!privacyAccepted && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-900/80 backdrop-blur-sm p-4 select-none" id="privacy-policy-modal-overlay">
+          <motion.div 
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-850 rounded-3xl p-6 max-w-md w-full shadow-2xl flex flex-col max-h-[90vh]"
+            id="privacy-policy-modal-card"
+          >
+            <div className="flex items-center space-x-2.5 pb-3 border-b border-zinc-150 dark:border-zinc-900 flex-shrink-0">
+              <span className="text-xl">🛡️</span>
+              <div>
+                <h2 className="text-sm font-extrabold text-zinc-900 dark:text-zinc-100">Privacy Policy Agreement</h2>
+                <p className="text-[10px] text-zinc-400 font-semibold leading-none mt-1">Google Play Console Policy Compliant</p>
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto my-4 space-y-4 pr-1 text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed scrollbar-thin" id="privacy-scrollable-content">
+              <p className="font-extrabold text-zinc-850 dark:text-zinc-200">
+                To proceed and initiate your journey with AlphaWhisper, please review and accept our data protection practices below.
+              </p>
+
+              <div className="bg-zinc-50 dark:bg-zinc-900/60 p-3.5 rounded-xl border border-zinc-150 dark:border-zinc-850/60 space-y-3.5 text-[11px]">
+                <h4 className="font-extrabold text-zinc-800 dark:text-zinc-200">1. Data Sovereignty & Storage</h4>
+                <p>
+                  AlphaWhisper is built with <span className="text-emerald-500 font-extrabold">Privacy by Design</span>. We do NOT collect, harvest, store, or transmit your personal data, daily habits, life goals, or journals to any central server. All your personal inputs are stored 100% locally on your device's secure sandbox (via Web LocalStorage).
+                </p>
+
+                <h4 className="font-extrabold text-zinc-800 dark:text-zinc-200">2. Real-Time API Transactions</h4>
+                <p>
+                  To power our interactive companion features, conversations are securely processed via a secure server-side proxy to the Generative AI API. This data is handled with strict confidentiality, processed transiently, and never cached or logged.
+                </p>
+
+                <h4 className="font-extrabold text-zinc-800 dark:text-zinc-200">3. COPPA & Children's Privacy</h4>
+                <p>
+                  We do not knowingly or intentionally collect personal details from children under 13.
+                </p>
+
+                <h4 className="font-extrabold text-zinc-800 dark:text-zinc-200">4. Contact & Compliance</h4>
+                <p>
+                  For any privacy inquiries or to request data erasure guidelines, contact our developer portal at <a href="mailto:jundalin1@gmail.com" className="text-emerald-500 underline font-semibold">jundalin1@gmail.com</a>.
+                </p>
+              </div>
+            </div>
+
+            <div className="pt-3 border-t border-zinc-150 dark:border-zinc-900 flex-shrink-0 flex flex-col space-y-3">
+              <label className="flex items-start space-x-2.5 cursor-pointer">
+                <input 
+                  type="checkbox" 
+                  id="checkbox-privacy-accept"
+                  className="mt-0.5 rounded border-zinc-300 text-emerald-500 focus:ring-emerald-500 w-3.5 h-3.5"
+                  checked={privacyChecked}
+                  onChange={(e) => setPrivacyChecked(e.target.checked)}
+                />
+                <span className="text-[11px] text-zinc-500 dark:text-zinc-400 font-medium">
+                  I agree to the Privacy Policy and acknowledge that my inputs are locally preserved on my device.
+                </span>
+              </label>
+
+              <button
+                type="button"
+                id="btn-accept-privacy"
+                disabled={!privacyChecked}
+                onClick={() => {
+                  localStorage.setItem("alpha_privacy_accepted", "true");
+                  setPrivacyAccepted(true);
+                  setActiveTab("dashboard");
+                }}
+                className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 disabled:bg-zinc-300 dark:disabled:bg-zinc-800 text-white font-extrabold text-xs tracking-wide shadow-md transition-all disabled:opacity-50"
+              >
+                Accept & Begin Journey
+              </button>
+            </div>
+          </motion.div>
+        </div>
+      )}
+
       {/* Decorative ambient warm background glows */}
       <div className="absolute top-[-10%] left-[10%] w-[380px] h-[380px] rounded-full bg-amber-500/10 dark:bg-amber-500/5 pointer-events-none blur-3xl animate-pulse" style={{ animationDuration: '8s' }} />
       <div className="absolute bottom-[-10%] right-[10%] w-[380px] h-[380px] rounded-full bg-rose-500/10 dark:bg-rose-500/5 pointer-events-none blur-3xl animate-pulse" style={{ animationDuration: '12s' }} />
       
       {/* Top App bar */}
-      <header className="w-full max-w-5xl flex items-center justify-between mb-6 px-2">
+      <header className={`w-full max-w-5xl flex items-center justify-between mb-6 px-2 ${deviceMode === "mobile" ? "hidden sm:flex" : "flex"}`}>
         <div className="flex items-center space-x-2">
           {/* Custom generated premium logo */}
           <div className="w-9 h-9 rounded-full overflow-hidden flex items-center justify-center border border-zinc-200 dark:border-zinc-800 shadow-sm bg-zinc-950">
@@ -640,17 +887,17 @@ export default function App() {
       {/* Main Content Area */}
       <main className="w-full max-w-5xl flex items-center justify-center">
         {deviceMode === "mobile" ? (
-          /* High-Fidelity Smartphone Mockup Bezel Frame */
-          <div className="relative w-[375px] h-[780px] bg-white dark:bg-zinc-950 border-[10px] border-zinc-800 dark:border-zinc-900 rounded-[42px] shadow-2xl overflow-hidden flex flex-col justify-between" id="smartphone-bezel">
+          /* High-Fidelity Smartphone Mockup Bezel Frame - Responsive Android Standard */
+          <div className="relative w-full sm:max-w-md h-[100dvh] sm:h-[780px] bg-white dark:bg-zinc-950 sm:border-[10px] border-zinc-800 dark:border-zinc-900 sm:rounded-[42px] shadow-2xl overflow-hidden flex flex-col justify-between transition-all duration-300" id="smartphone-bezel">
             {/* Camera Speaker Notch */}
-            <div className="absolute top-2.5 left-1/2 transform -translate-x-1/2 w-28 h-5 bg-zinc-800 dark:bg-zinc-900 rounded-2xl z-50 flex items-center justify-center">
+            <div className="absolute top-2.5 left-1/2 transform -translate-x-1/2 w-28 h-5 bg-zinc-800 dark:bg-zinc-900 rounded-2xl z-50 hidden sm:flex items-center justify-center">
               <div className="w-10 h-1 bg-zinc-700 rounded-full" />
               <div className="w-2.5 h-2.5 bg-zinc-700 rounded-full ml-3" />
             </div>
 
             {/* Simulated Android Status Bar */}
-            <div className="h-9 bg-zinc-50 dark:bg-zinc-950 px-6 pt-3 flex items-center justify-between text-[11px] font-bold text-zinc-500 dark:text-zinc-400 select-none z-30 border-b border-zinc-100 dark:border-zinc-900">
-              <span>July 13, 02:23</span>
+            <div className="hidden sm:flex h-9 bg-zinc-50 dark:bg-zinc-950 px-6 pt-3 items-center justify-between text-[11px] font-bold text-zinc-500 dark:text-zinc-400 select-none z-30 border-b border-zinc-100 dark:border-zinc-900 sm:mt-0">
+              <span>{new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} • {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}</span>
               <div className="flex items-center space-x-1.5">
                 <span className="text-[9px] bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 px-1.5 py-0.2 rounded-md font-mono">Alpha 5G</span>
                 <span className="w-2.5 h-2.5 bg-zinc-500 rounded-xs animate-pulse" />
@@ -658,7 +905,7 @@ export default function App() {
             </div>
 
             {/* Smartphone Scrollable View */}
-            <div className="flex-1 overflow-y-auto px-4 py-3 bg-white dark:bg-zinc-950 scrollbar-none relative" id="smartphone-scroll-viewport">
+            <div className="flex-1 overflow-y-auto px-4 pt-[calc(1rem+env(safe-area-inset-top))] sm:pt-3 pb-3 bg-white dark:bg-zinc-950 scrollbar-none relative" id="smartphone-scroll-viewport">
               <AnimatePresence mode="wait">
                 {activeTab === "dashboard" && (
                   <motion.div
@@ -669,27 +916,53 @@ export default function App() {
                     className="space-y-5"
                   >
                     {/* Bot Canvas Card */}
-                    <AlphaBot
-                      stance={botStance}
-                      personality={personality}
-                      message={botMessage}
-                      isGenerating={isGenerating}
-                      mood={alphaMood}
-                      onCycleMood={handleCycleMood}
-                    />
+                    <div className="bg-white dark:bg-zinc-900 border border-zinc-150 dark:border-zinc-800 rounded-3xl p-5 flex flex-col items-center text-center space-y-3.5 relative shadow-xs w-full">
+                      <div className="absolute top-3.5 right-3.5 flex h-2.5 w-2.5">
+                        <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
+                          personality === "classic" ? "bg-emerald-400" :
+                          personality === "healer" ? "bg-rose-400" :
+                          personality === "drill" ? "bg-amber-400" : "bg-cyan-400"
+                        }`}></span>
+                        <span className={`relative inline-flex rounded-full h-2.5 w-2.5 ${
+                          personality === "classic" ? "bg-emerald-500" :
+                          personality === "healer" ? "bg-rose-500" :
+                          personality === "drill" ? "bg-amber-500" : "bg-cyan-500"
+                        }`}></span>
+                      </div>
 
-                    {/* Streak Visualizer */}
-                    <StreakVisualizer checkIns={checkIns} />
+                      <AlphaBot
+                        stance={botStance}
+                        personality={personality}
+                        message={botMessage}
+                        isGenerating={isGenerating}
+                        mood={alphaMood}
+                        onCycleMood={handleCycleMood}
+                      />
+
+                      <div className="pt-1.5">
+                        <h5 className="text-xs font-extrabold text-zinc-800 dark:text-zinc-100 uppercase tracking-wider font-mono">
+                          {personality === "classic" ? "Classic Sage" :
+                           personality === "healer" ? "Gentle Healer" :
+                           personality === "drill" ? "Hardcore Drill Sergeant" : "Quirky Alpha"}
+                        </h5>
+                      </div>
+                    </div>
+
+                    {/* Interactive Whisper Chat */}
+                    {renderWhisperChat()}
 
                     {/* Quick check-in checklist widget */}
-                    <div className="bg-zinc-50 dark:bg-zinc-900/40 p-4 rounded-2xl border border-zinc-150 dark:border-zinc-800/80 space-y-3.5">
-                      <div className="flex items-center justify-between">
+                    <div className="bg-zinc-50 dark:bg-zinc-900/40 p-4 rounded-2xl border border-zinc-150 dark:border-zinc-800/80 space-y-4">
+                      {/* Integrated Streak Vault on top of the Daily Steps Part */}
+                      <StreakVisualizer checkIns={checkIns} todayStr={getTodayStr()} />
+
+                      <div className="flex items-center justify-between border-t border-zinc-150/40 dark:border-zinc-800/40 pt-3">
                         <div>
                           <h3 className="text-xs font-extrabold text-zinc-800 dark:text-zinc-200">Daily Steps</h3>
                           <p className="text-[10px] text-zinc-400 font-semibold mt-0.5">Toggle to log micro-habits</p>
                         </div>
                         <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-zinc-200 dark:bg-zinc-800 text-zinc-500">
-                          {checkIns.filter((c) => c.date === "2026-07-13").length} Logged
+                          {checkIns.filter((c) => c.date === getTodayStr()).length} Logged
                         </span>
                       </div>
 
@@ -722,12 +995,12 @@ export default function App() {
                         {goals
                           .filter((g) => g.timeHorizon === "1-month")
                           .map((g) => {
-                            const isDone = checkIns.some((c) => c.date === "2026-07-13" && c.goalId === g.id && c.completed);
-                            const dayCheck = checkIns.find((c) => c.date === "2026-07-13" && c.goalId === g.id);
+                            const isDone = checkIns.some((c) => c.date === getTodayStr() && c.goalId === g.id && c.completed);
+                            const dayCheck = checkIns.find((c) => c.date === getTodayStr() && c.goalId === g.id);
                             return (
                               <div
                                 key={g.id}
-                                onClick={() => handleToggleCheckIn("2026-07-13", g.id, dayCheck?.notes || `Recorded step for: ${g.title}`)}
+                                onClick={() => handleToggleCheckIn(getTodayStr(), g.id, dayCheck?.notes || `Recorded step for: ${g.title}`)}
                                 className={`p-2.5 rounded-xl border text-[11px] font-medium flex items-center justify-between cursor-pointer transition-all ${
                                   isDone
                                     ? "bg-emerald-500/5 dark:bg-emerald-950/10 border-emerald-500/20 text-emerald-700 dark:text-emerald-400"
@@ -846,7 +1119,7 @@ export default function App() {
             </div>
 
             {/* Smartphone Simulated Home Indicator Nav Bar */}
-            <nav className="h-16 bg-zinc-50 dark:bg-zinc-950 border-t border-zinc-150 dark:border-zinc-900 flex items-center justify-around px-2 pb-2.5 select-none z-30" id="smartphone-nav-bar">
+            <nav className="h-[calc(4rem+env(safe-area-inset-bottom))] pb-[calc(0.625rem+env(safe-area-inset-bottom))] sm:h-16 sm:pb-2.5 bg-zinc-50 dark:bg-zinc-950 border-t border-zinc-150 dark:border-zinc-900 flex items-center justify-around px-2 select-none z-30" id="smartphone-nav-bar">
               {[
                 { id: "dashboard", icon: <Home size={16} />, label: "Alpha" },
                 { id: "cascade", icon: <Target size={16} />, label: "Cascade" },
@@ -946,7 +1219,20 @@ export default function App() {
                   >
                     {/* Bot Canvas & Streak Visualizer on Left (5 cols) */}
                     <div className="md:col-span-5 flex flex-col space-y-5">
-                      <div className="bg-zinc-50/50 dark:bg-zinc-900/10 border border-zinc-200 dark:border-zinc-800/80 rounded-3xl p-4 flex items-center justify-center">
+                      <div className="bg-white dark:bg-zinc-900 border border-zinc-150 dark:border-zinc-800 rounded-3xl p-6 flex flex-col items-center text-center space-y-4 relative shadow-sm w-full">
+                        <div className="absolute top-4 right-4 flex h-2.5 w-2.5">
+                          <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
+                            personality === "classic" ? "bg-emerald-400" :
+                            personality === "healer" ? "bg-rose-400" :
+                            personality === "drill" ? "bg-amber-400" : "bg-cyan-400"
+                          }`}></span>
+                          <span className={`relative inline-flex rounded-full h-2.5 w-2.5 ${
+                            personality === "classic" ? "bg-emerald-500" :
+                            personality === "healer" ? "bg-rose-500" :
+                            personality === "drill" ? "bg-amber-500" : "bg-cyan-500"
+                          }`}></span>
+                        </div>
+
                         <AlphaBot
                           stance={botStance}
                           personality={personality}
@@ -955,13 +1241,26 @@ export default function App() {
                           mood={alphaMood}
                           onCycleMood={handleCycleMood}
                         />
+
+                        <div className="pt-2">
+                          <h5 className="text-xs font-extrabold text-zinc-800 dark:text-zinc-100 uppercase tracking-wider font-mono">
+                            {personality === "classic" ? "Classic Sage" :
+                             personality === "healer" ? "Gentle Healer" :
+                             personality === "drill" ? "Hardcore Drill Sergeant" : "Quirky Alpha"}
+                          </h5>
+                        </div>
                       </div>
-                      <StreakVisualizer checkIns={checkIns} />
+                      
+                      {/* Interactive Whisper Chat */}
+                      {renderWhisperChat()}
                     </div>
 
                     {/* Quick check-in checklist widget (7 cols) */}
-                    <div className="md:col-span-7 bg-zinc-50/30 dark:bg-zinc-900/10 p-5 rounded-3xl border border-zinc-200 dark:border-zinc-800 space-y-4">
-                      <div>
+                    <div className="md:col-span-7 bg-zinc-50/30 dark:bg-zinc-900/10 p-5 rounded-3xl border border-zinc-200 dark:border-zinc-800 space-y-5">
+                      {/* Integrated Streak Vault on top of the Daily Steps Part */}
+                      <StreakVisualizer checkIns={checkIns} todayStr={getTodayStr()} />
+
+                      <div className="border-t border-zinc-250/50 dark:border-zinc-800/50 pt-3">
                         <h3 className="text-sm font-extrabold text-zinc-800 dark:text-zinc-200">Daily Steps checklist</h3>
                         <p className="text-xs text-zinc-400">Log micro-habits to push cascade progress</p>
                       </div>
@@ -996,12 +1295,12 @@ export default function App() {
                         {goals
                           .filter((g) => g.timeHorizon === "1-month")
                           .map((g) => {
-                            const isDone = checkIns.some((c) => c.date === "2026-07-13" && c.goalId === g.id && c.completed);
-                            const dayCheck = checkIns.find((c) => c.date === "2026-07-13" && c.goalId === g.id);
+                            const isDone = checkIns.some((c) => c.date === getTodayStr() && c.goalId === g.id && c.completed);
+                            const dayCheck = checkIns.find((c) => c.date === getTodayStr() && c.goalId === g.id);
                             return (
                               <div
                                 key={g.id}
-                                onClick={() => handleToggleCheckIn("2026-07-13", g.id, dayCheck?.notes || `Completed step for: ${g.title}`)}
+                                onClick={() => handleToggleCheckIn(getTodayStr(), g.id, dayCheck?.notes || `Completed step for: ${g.title}`)}
                                 className={`p-3 rounded-2xl border text-xs font-medium flex items-center justify-between cursor-pointer transition-all ${
                                   isDone
                                     ? "bg-emerald-500/5 dark:bg-emerald-950/10 border-emerald-500/20 text-emerald-700 dark:text-emerald-400"
